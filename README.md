@@ -25,10 +25,10 @@ Playwright for the end-to-end suite.
 
 ## Run it
 
-Requirements: Node 26 or newer (`.nvmrc` pins 26, `engines.node` requires it) and pnpm 11
+Requirements: Node 26.13.1 (`.nvmrc` and `engines.node` pin it) and pnpm 11
 (`packageManager` pins 11.26.0). Node 25 and later no longer bundle Corepack, so run
-`npm install -g corepack` and then `corepack enable`, or install pnpm 11 directly. `engine-strict`
-in `.npmrc` aborts the install below the floor instead of only warning.
+`npm install -g corepack` and then `corepack enable`, or install pnpm 11 directly. `engineStrict`
+in `pnpm-workspace.yaml` aborts the install on any other Node version instead of only warning.
 
 Copy `.env.example` to `.env.local` before a real build. `SITE_URL` becomes `metadataBase` and every
 canonical, OG and sitemap url; `AUTHOR_URL` is the footer author link.
