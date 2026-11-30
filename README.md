@@ -25,13 +25,13 @@ Playwright for the end-to-end suite.
 
 ## Run it
 
-Requirements: Node 26.13.1 (`.nvmrc` and `engines.node` pin it) and pnpm 11
-(`packageManager` pins 11.26.0). Node 25 and later no longer bundle Corepack, so run
+Requirements: Node 26.13.1 (`.nvmrc` and `engines.node` pin it) and pnpm 11 (`packageManager` in
+`package.json` pins the exact release). Node 25 and later no longer bundle Corepack, so run
 `npm install -g corepack` and then `corepack enable`, or install pnpm 11 directly. `engineStrict`
 in `pnpm-workspace.yaml` aborts the install on any other Node version instead of only warning.
 
-Copy `.env.example` to `.env.local` before a real build. `SITE_URL` becomes `metadataBase` and every
-canonical, OG and sitemap url; `AUTHOR_URL` is the footer author link.
+Copy `.env.example` to `.env.local` before a real build; what each variable sets is under
+Configuration below.
 
 ### Development
 
@@ -48,6 +48,22 @@ pnpm build && pnpm preview
 
 Served on port 4321. `pnpm render` writes the posters into `public/posters` and `public/og`; they are
 not in the tree.
+
+### Configuration
+
+The variables the build, the preview server, the Worker and the deploy script read. This list is kept
+by hand, so a new variable gets its row in the same change.
+
+| Variable | Read by | Default | What it sets |
+| --- | --- | --- | --- |
+| `SITE_URL` | the build, `src/lib/siteServer.ts` | `http://localhost:4321` | `metadataBase` and every canonical, OG and sitemap url |
+| `AUTHOR_URL` | the build, `src/lib/siteServer.ts` | `https://github.com/sopilnik` | the footer author link |
+| `NEXT_PUBLIC_CHECKOUT_API` | the build, `src/lib/site.ts` | empty | the checkout function's origin; empty, only the demo payment is offered. It ends up in the public bundle, so it is never a secret |
+| `PORT` | `pnpm preview`, `scripts/serve.mjs` | `4321` | the preview server's port |
+| `STRIPE_SECRET_KEY` | the Worker, `functions/checkout/env.ts` | none | Stripe's test-mode key; without it, or with a live key, every request gets a 500 |
+| `STRIPE_WEBHOOK_SECRET` | the Worker | none | the secret the webhook signature is checked against |
+| `SITE_URL` | the Worker | none | where Stripe sends the buyer back, the product image urls, and the one origin allowed to call it |
+| `BUNNY_STORAGE_ZONE`, `BUNNY_STORAGE_HOST`, `BUNNY_PULL_ZONE_ID`, `BUNNY_STORAGE_PASSWORD`, `BUNNY_API_KEY` | `scripts/deploy-bunny.mjs` | none | the storage zone the export goes to and the pull zone it purges; the script stops on the first one missing |
 
 ## Tests
 
@@ -91,6 +107,12 @@ The cart and a placed order are held in browser storage, read and written throug
 - `functions/checkout` — the Cloudflare Worker that runs Stripe Checkout outside the static export.
 - `scripts/` — poster rendering, the local preview server and the bunny deploy script.
 - `tests/e2e` — the Playwright end-to-end specs.
+
+### Hot paths
+
+None. The pages are static files on the CDN, the posters are rendered once per build, and the
+checkout Worker spends its time waiting on Stripe's API, so there is no function whose speed a
+benchmark would guard.
 
 ## Card payments
 
@@ -146,6 +168,42 @@ X-Robots-Tag: noindex
 stays out of Google and Yandex. `scripts/serve.mjs` serves the same set, minus
 `Strict-Transport-Security` and the CSP's `upgrade-insecure-requests` directive — both only mean
 something over https — so `tests/e2e/headers.spec.ts` can check the policy end to end.
+
+### Runbook
+
+Is it up?
+
+```bash
+curl -sI https://formline.sopilnik.dev/
+curl -s https://formline-api.sopilnik.dev/checkout/session
+```
+
+The site answers `200` from bunny. The Worker answers `400` with `{"error":"Missing session id"}`
+without calling Stripe; since it reads its secrets on every request, that answer also means they are
+set. A `500` there means a missing secret or variable, a live key, or another error; `wrangler tail`
+shows which.
+
+What was deployed, and its logs:
+
+```bash
+gh run list --workflow ci.yml --branch main --limit 5
+gh run view <run-id> --log
+```
+
+The Worker's own logs (the webhook line and every error) stream with
+`pnpm exec wrangler tail <name>`, where `<name>` is the `CHECKOUT_WORKER_NAME` variable; it needs
+the Cloudflare credentials. The site's request logs are bunny's, in its dashboard, where logging is on
+for the pull zone.
+
+Rolling back:
+
+- The site: re-run the CI run of the last good commit on `main` with `gh run rerun <run-id>`. It
+  builds that commit again and redeploys it. A deploy keeps the files of the build before it, so
+  pages only the newer build added stay reachable until the next deploy. Once GitHub no longer allows
+  the re-run, revert the change on `main` through a pull request.
+- The Worker: `pnpm exec wrangler versions list --name <name>`, then
+  `pnpm exec wrangler rollback <version-id> --name <name> -m "<reason>"`, with the Cloudflare
+  credentials.
 
 ## License
 

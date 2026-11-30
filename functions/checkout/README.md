@@ -9,8 +9,8 @@ need only a new entry file next to `worker.ts`.
 - `POST /checkout/session` re-prices the cart from the store's own catalog (never trusts an amount
   sent by the browser), builds a Stripe Checkout session with an idempotency key, and returns its url.
   The request body is capped at 8 KB.
-- `GET /checkout/session?id=` looks up a session and returns only its status and total, no address or
-  email.
+- `GET /checkout/session?id=` looks up a session and returns its id, status, payment status, total,
+  currency and order id, and no address or email.
 - `POST /stripe/webhook` verifies the `stripe-signature` header and logs a completed checkout. The
   request body is capped at 64 KB. There is no database behind this demo, so the log line is where a
   real integration would start fulfilment.

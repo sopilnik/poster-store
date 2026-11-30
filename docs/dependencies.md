@@ -6,21 +6,21 @@ line carries the date of its last check.
 
 ## Runtime
 
-| Name | Version | Purpose | Checked |
-| --- | --- | --- | --- |
-| @base-ui/react | 1.9.0 | Unstyled, accessible primitives under the components of `src/components/ui/`; shadcn/ui's `base-nova` style is built on it | 2026-11-30 |
-| @hookform/resolvers | 5.9.2 | Connects the checkout form to its zod schema | 2026-11-30 |
-| class-variance-authority | 0.7.1 | Variant classes of the shadcn/ui components | 2026-11-30 |
-| cn | 0.5.0 | Merges Tailwind class names; one package in place of clsx and tailwind-merge, the `utils` alias of `components.json` | 2026-11-30 |
-| lucide-react | 1.59.0 | Icons; the icon library `components.json` names | 2026-11-30 |
-| next | 16.4.5 | Routes, layouts, metadata, sitemap and robots, built as a static export | 2026-11-30 |
-| next-themes | 0.4.6 | The light and dark theme and its toggle | 2026-11-30 |
-| react | 19.3.1 | UI | 2026-11-30 |
-| react-dom | 19.3.1 | Renders the pages, and the poster and OG markup at build time | 2026-11-30 |
-| react-hook-form | 7.90.0 | State and validation of the checkout form | 2026-11-30 |
-| sonner | 2.0.8 | Toasts | 2026-11-30 |
-| stripe | 23.0.0 | Stripe's own SDK in the checkout Worker: creates and reads Checkout sessions, verifies webhook signatures | 2026-11-30 |
-| zod | 4.6.7 | One schema language for the checkout form and the Worker's request body | 2026-11-30 |
+| Name | Version | Purpose | Why this one | Alternative that lost | Checked |
+| --- | --- | --- | --- | --- | --- |
+| @base-ui/react | 1.9.0 | Unstyled, accessible primitives: the components of `src/components/ui/`, and the radio groups of the theme toggle and the product options | shadcn/ui's `base-nova` style, set in `components.json`, is built on it | not recorded | 2026-11-30 |
+| @hookform/resolvers | 5.9.2 | Connects the checkout form to its zod schema | react-hook-form's own resolver package; `zodResolver` in `CheckoutForm.tsx` | not recorded | 2026-11-30 |
+| class-variance-authority | 0.7.1 | Variant classes of the shadcn/ui components | the shadcn/ui `button` and `badge` are written with it | not recorded | 2026-11-30 |
+| cn | 0.5.0 | Merges Tailwind class names; one package in place of clsx and tailwind-merge | published from shadcn's own repository (`shadcn-ui/cn`); the `utils` alias of `components.json` | not recorded | 2026-11-30 |
+| lucide-react | 1.59.0 | Icons | the icon library `components.json` names | not recorded | 2026-11-30 |
+| next | 16.4.5 | Routes, layouts, metadata, sitemap and robots, built as a static export | not recorded | not recorded | 2026-11-30 |
+| next-themes | 0.4.6 | The light and dark theme and its toggle | not recorded | not recorded. If its maintenance stops: our own provider for what the store uses, the `class` attribute on `<html>`, the system default, the stored choice and switching without transitions | 2026-11-30 |
+| react | 19.3.1 | UI | Next.js requires it (a peer dependency) | none | 2026-11-30 |
+| react-dom | 19.3.1 | Renders the pages, and the poster and OG markup at build time | Next.js requires it (a peer dependency) | none | 2026-11-30 |
+| react-hook-form | 7.90.0 | State and validation of the checkout form | not recorded | not recorded | 2026-11-30 |
+| sonner | 2.0.8 | Toasts | shadcn/ui's toast component, wrapped in `src/components/ui/sonner.tsx` | not recorded | 2026-11-30 |
+| stripe | 23.0.0 | Creates and reads Checkout sessions in the Worker, verifies webhook signatures | Stripe's own SDK; it runs on Workers through its fetch client and SubtleCrypto provider (`functions/checkout/worker.ts`) | not recorded | 2026-11-30 |
+| zod | 4.6.7 | Schemas of the checkout form and of the Worker's request body | one schema library for both sides, and the one `@hookform/resolvers` reads | not recorded | 2026-11-30 |
 
 ## Development
 

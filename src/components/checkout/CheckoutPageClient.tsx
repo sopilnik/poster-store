@@ -58,9 +58,8 @@ export function CheckoutPageClient() {
     restorePendingOrder()
     markChecked(lines.length === 0 ? loadOrder() !== null : false)
     // The cart at mount time decides whether a pending order is restored and whether the cart is
-    // already placed; both are read once, right after hydration, and do not need to re-run when
-    // the cart changes afterwards.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // already placed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, after hydration, not on cart changes
   }, [hydrated])
 
   useEffect(() => {

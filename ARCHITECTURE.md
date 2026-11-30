@@ -71,17 +71,18 @@ src/og/ → src/posters/
   - the build environment variables (`SITE_URL`, `AUTHOR_URL`, `NEXT_PUBLIC_CHECKOUT_API`), read by
     `src/lib/site.ts` and `src/lib/siteServer.ts`.
 - Roles and access matrix: none. There are no accounts and no database. The Worker allows cross-origin calls only
-  from the origin of `SITE_URL` and refuses a session request that carries any other `Origin`.
+  from the origin of `SITE_URL` and refuses a session-creation request that carries any other `Origin`; the lookup
+  and a request with no `Origin` are not checked.
 - Public entry points:
   - the static pages;
   - `POST /checkout/session`, `GET /checkout/session?id=` and `POST /stripe/webhook` on the Worker's origin, behind
     the Cloudflare rate-limit and path rules.
 - Classes of data:
   - the cart, in `localStorage`;
-  - the shipping address and email of a demo order, in `sessionStorage` only;
+  - the full name, email and shipping address of a demo order, in `sessionStorage` only;
   - the email of a card checkout, sent to Stripe as the customer email.
-  - A session lookup returns only its status and total. The webhook logs the session id, the order id and the
-    payment status.
+  - A session lookup returns the session's id, status, payment status, total, currency and order id, and no address
+    or email. The webhook logs the session id, the order id and the payment status.
 - Secrets, by name:
   - `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, Worker secrets on Cloudflare; the Worker refuses a key that is
     not test-mode;
