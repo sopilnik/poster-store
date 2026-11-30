@@ -43,3 +43,33 @@ test('popstate re-syncs the grid', async () => {
 
   expect(await screen.findByText('4 posters')).toBeInTheDocument()
 })
+
+test('choosing a collection writes it to the URL and filters, and all collections resets it', async () => {
+  window.history.replaceState(null, '', '/shop/')
+  render(<ShopClient products={PRODUCTS} />)
+  await screen.findByText('16 posters')
+
+  await userEvent.click(screen.getByRole('combobox', { name: 'Collection' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Night' }))
+
+  expect(window.location.search).toBe('?collection=night')
+  expect(screen.getByText('4 posters')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('combobox', { name: 'Collection' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'All collections' }))
+
+  expect(window.location.search).toBe('')
+  expect(screen.getByText('16 posters')).toBeInTheDocument()
+})
+
+test('choosing a sort writes it to the URL and keeps every poster', async () => {
+  window.history.replaceState(null, '', '/shop/')
+  render(<ShopClient products={PRODUCTS} />)
+  await screen.findByText('16 posters')
+
+  await userEvent.click(screen.getByRole('combobox', { name: 'Sort' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Price: high to low' }))
+
+  expect(window.location.search).toBe('?sort=price-desc')
+  expect(screen.getByText('16 posters')).toBeInTheDocument()
+})
