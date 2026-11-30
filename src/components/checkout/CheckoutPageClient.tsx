@@ -9,6 +9,7 @@ import { priceLines } from '@/cart/totals'
 import { MAX_CART_LINES } from '@/checkout/limits'
 import { CHECKOUT_SUCCESS_PAGE, SESSION_ROUTE } from '@/checkout/routes'
 import { buildOrder } from '@/checkout/order'
+import type { Order } from '@/checkout/order'
 import type { CheckoutInput } from '@/checkout/schema'
 import { clearOrder, loadOrder, saveOrder } from '@/checkout/storage'
 import { CHECKOUT_API } from '@/lib/site'
@@ -24,6 +25,44 @@ type CheckState = { checked: false; placed: false } | { checked: true; placed: b
 
 function checkReducer(_state: CheckState, placed: boolean): CheckState {
   return { checked: true, placed }
+}
+
+async function requestStripeUrl(order: Order, email: string): Promise<URL> {
+  const response = await fetch(`${CHECKOUT_API}${SESSION_ROUTE}`, {
+    method: 'POST',
+    headers: JSON_REQUEST_HEADERS,
+    body: JSON.stringify({
+      orderId: order.id,
+      items: order.items.map(line => ({ sku: line.sku, qty: line.qty })),
+      delivery: order.delivery,
+      email,
+    }),
+  })
+
+  if (!response.ok) {
+    throw new Error('checkout session request failed')
+  }
+
+  const data: unknown = await response.json()
+  const url = data && typeof data === 'object' ? (data as Record<string, unknown>).url : undefined
+  const target = typeof url === 'string' ? new URL(url) : null
+
+  if (!target || !isStripeUrl(target)) {
+    throw new Error('checkout session response did not include a Stripe url')
+  }
+
+  return target
+}
+
+function CheckoutNotice({ text, href, linkText }: { text: string; href: string; linkText: string }) {
+  return (
+    <div className="mt-6 flex flex-col items-start gap-2">
+      <p className="text-sm text-muted-foreground">{text}</p>
+      <Link href={href} className="text-sm text-primary hover:underline">
+        {linkText}
+      </Link>
+    </div>
+  )
 }
 
 export function CheckoutPageClient() {
@@ -90,25 +129,11 @@ export function CheckoutPageClient() {
   }
 
   if (placed) {
-    return (
-      <div className="mt-6 flex flex-col items-start gap-2">
-        <p className="text-sm text-muted-foreground">Your order was placed.</p>
-        <Link href={CHECKOUT_SUCCESS_PAGE} className="text-sm text-primary hover:underline">
-          View confirmation
-        </Link>
-      </div>
-    )
+    return <CheckoutNotice text="Your order was placed." href={CHECKOUT_SUCCESS_PAGE} linkText="View confirmation" />
   }
 
   if (lines.length === 0) {
-    return (
-      <div className="mt-6 flex flex-col items-start gap-2">
-        <p className="text-sm text-muted-foreground">Your cart is empty.</p>
-        <Link href="/shop/" className="text-sm text-primary hover:underline">
-          Shop
-        </Link>
-      </div>
-    )
+    return <CheckoutNotice text="Your cart is empty." href="/shop/" linkText="Shop" />
   }
 
   async function handleSubmit(input: CheckoutInput) {
@@ -124,28 +149,7 @@ export function CheckoutPageClient() {
       saveOrder({ ...order, payment: 'stripe', paymentStatus: 'pending' })
 
       try {
-        const response = await fetch(`${CHECKOUT_API}${SESSION_ROUTE}`, {
-          method: 'POST',
-          headers: JSON_REQUEST_HEADERS,
-          body: JSON.stringify({
-            orderId: order.id,
-            items: order.items.map(line => ({ sku: line.sku, qty: line.qty })),
-            delivery: order.delivery,
-            email: input.email,
-          }),
-        })
-
-        if (!response.ok) {
-          throw new Error('checkout session request failed')
-        }
-
-        const data: unknown = await response.json()
-        const url = data && typeof data === 'object' ? (data as Record<string, unknown>).url : undefined
-        const target = typeof url === 'string' ? new URL(url) : null
-
-        if (!target || !isStripeUrl(target)) {
-          throw new Error('checkout session response did not include a Stripe url')
-        }
+        const target = await requestStripeUrl(order, input.email)
 
         setRedirecting(true)
         dispatch({ type: 'clear' })
