@@ -9,6 +9,8 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - shadcn@4.23.1
   - '@shadcn/registry@0.2.2'
+  # The same for three cross-spawn advisories: docs/decisions/0003.
+  - cross-spawn@7.1.1
 # Refuses to install on any Node version other than engines.node.
 engineStrict: true
 # pnpm run and pnpm exec use node_modules as it is; only pnpm install changes it.
