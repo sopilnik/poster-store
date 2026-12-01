@@ -8,7 +8,7 @@ import { MAX_CART_LINES } from '@/checkout/limits'
 import type { Order } from '@/checkout/order'
 import { loadOrder, saveOrder } from '@/checkout/storage'
 import { CheckoutPageClient } from './CheckoutPageClient'
-import { fillCheckoutForm, makeOrder } from './test-helpers'
+import { BUYER, fillCheckoutForm, makeOrder } from './test-helpers'
 
 vi.mock('@/lib/site', () => ({ CHECKOUT_API: 'http://127.0.0.1:8787', hasCheckoutApi: () => true }))
 vi.mock('sonner', () => ({ toast: vi.fn() }))
@@ -20,6 +20,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }))
 const CART_ITEMS: CartItem[] = [
   { sku: 'quiet-hours-a2-ink', productSlug: 'quiet-hours', sizeId: 'a2', paletteId: 'ink', qty: 1 },
 ]
+
+const CARD_UNAVAILABLE = 'Card payment is unavailable right now. You can place a demo order instead.'
+const STRIPE_CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_1'
+
+type Dispatch = (action: CartAction) => void
 
 function manyCartItems(count: number): CartItem[] {
   const items: CartItem[] = []
@@ -44,9 +49,47 @@ function contextValue(overrides: Partial<CartContextValue> = {}): CartContextVal
     isOpen: false,
     open: vi.fn(),
     close: vi.fn(),
-    dispatch: vi.fn<(action: CartAction) => void>(),
+    dispatch: vi.fn<Dispatch>(),
     ...overrides,
   }
+}
+
+function checkoutPage(dispatch: Dispatch, items: CartItem[] = CART_ITEMS) {
+  return (
+    <CartContext.Provider value={contextValue({ dispatch, items })}>
+      <CheckoutPageClient />
+    </CartContext.Provider>
+  )
+}
+
+function renderCheckout(dispatch: Dispatch, items: CartItem[] = CART_ITEMS) {
+  return render(checkoutPage(dispatch, items))
+}
+
+async function payWithCard(): Promise<void> {
+  await fillCheckoutForm(userEvent)
+  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
+  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+}
+
+function stubSessionResponse(response: { ok: boolean; url: string }) {
+  const assignSpy = vi.fn()
+
+  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: response.ok, json: async () => ({ url: response.url }) }))
+  )
+
+  return assignSpy
+}
+
+function persistedPageShow(): Event {
+  const event = new Event('pageshow')
+
+  Object.defineProperty(event, 'persisted', { value: true })
+
+  return event
 }
 
 beforeEach(() => {
@@ -56,7 +99,7 @@ beforeEach(() => {
 })
 
 test('a rejected checkout session request keeps the form and shows the toast', async () => {
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
 
   vi.stubGlobal(
     'fetch',
@@ -65,19 +108,12 @@ test('a rejected checkout session request keeps the form and shows the toast', a
     })
   )
 
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  renderCheckout(dispatch)
 
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
-    expect(toast).toHaveBeenCalledWith('Card payment is unavailable right now. You can place a demo order instead.')
+    expect(toast).toHaveBeenCalledWith(CARD_UNAVAILABLE)
   })
 
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
@@ -87,28 +123,15 @@ test('a rejected checkout session request keeps the form and shows the toast', a
 })
 
 test('a checkout session request the server answers with an error keeps the form, whatever the body says', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
+  const assignSpy = stubSessionResponse({ ok: false, url: STRIPE_CHECKOUT_URL })
 
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: false, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) }))
-  )
+  renderCheckout(dispatch)
 
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
-    expect(toast).toHaveBeenCalledWith('Card payment is unavailable right now. You can place a demo order instead.')
+    expect(toast).toHaveBeenCalledWith(CARD_UNAVAILABLE)
   })
 
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
@@ -119,20 +142,12 @@ test('a checkout session request the server answers with an error keeps the form
 
 test('a cart over the line limit shows the card limit toast instead of starting checkout', async () => {
   const fetchSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
 
   vi.stubGlobal('fetch', fetchSpy)
+  renderCheckout(dispatch, manyCartItems(MAX_CART_LINES + 1))
 
-  render(
-    <CartContext.Provider value={contextValue({ items: manyCartItems(MAX_CART_LINES + 1), dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
     expect(toast).toHaveBeenCalledWith(
@@ -145,89 +160,20 @@ test('a cart over the line limit shows the card limit toast instead of starting 
   expect(loadOrder()).toBeNull()
 })
 
-test('a checkout session response pointing off Stripe keeps the cart and does not navigate', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+test.each([
+  ['pointing off Stripe', 'https://evilstripe.com/pay'],
+  ['using a non-https url to a Stripe host', 'http://checkout.stripe.com/c/pay/cs_test_1'],
+  ['without a valid https url', 'javascript:alert(1)'],
+])('a checkout session response %s keeps the cart and does not navigate', async (_case, url) => {
+  const dispatch = vi.fn<Dispatch>()
+  const assignSpy = stubSessionResponse({ ok: true, url })
 
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ url: 'https://evilstripe.com/pay' }) }))
-  )
+  renderCheckout(dispatch)
 
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
-    expect(toast).toHaveBeenCalledWith('Card payment is unavailable right now. You can place a demo order instead.')
-  })
-
-  expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
-  expect(assignSpy).not.toHaveBeenCalled()
-  expect(loadOrder()).toBeNull()
-})
-
-test('a checkout session response using a non-https url to a Stripe host keeps the cart and does not navigate', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
-
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ url: 'http://checkout.stripe.com/c/pay/cs_test_1' }) }))
-  )
-
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
-
-  await waitFor(() => {
-    expect(toast).toHaveBeenCalledWith('Card payment is unavailable right now. You can place a demo order instead.')
-  })
-
-  expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
-  expect(assignSpy).not.toHaveBeenCalled()
-  expect(loadOrder()).toBeNull()
-})
-
-test('a checkout session response without a valid https url keeps the cart and does not navigate', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
-
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ url: 'javascript:alert(1)' }) }))
-  )
-
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
-
-  await waitFor(() => {
-    expect(toast).toHaveBeenCalledWith('Card payment is unavailable right now. You can place a demo order instead.')
+    expect(toast).toHaveBeenCalledWith(CARD_UNAVAILABLE)
   })
 
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
@@ -236,28 +182,15 @@ test('a checkout session response without a valid https url keeps the cart and d
 })
 
 test('a checkout session response with a valid https url clears the cart and navigates there', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
+  const assignSpy = stubSessionResponse({ ok: true, url: STRIPE_CHECKOUT_URL })
 
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) }))
-  )
+  renderCheckout(dispatch)
 
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
-    expect(assignSpy).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1')
+    expect(assignSpy).toHaveBeenCalledWith(STRIPE_CHECKOUT_URL)
   })
 
   expect(dispatch).toHaveBeenCalledWith({ type: 'clear' })
@@ -266,77 +199,39 @@ test('a checkout session response with a valid https url clears the cart and nav
 })
 
 test('the redirect notice replaces the empty-cart view while the browser leaves for Stripe', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
+  const assignSpy = stubSessionResponse({ ok: true, url: STRIPE_CHECKOUT_URL })
+  const { rerender } = renderCheckout(dispatch)
 
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) }))
-  )
-
-  const { rerender } = render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
     expect(assignSpy).toHaveBeenCalled()
   })
 
-  rerender(
-    <CartContext.Provider value={contextValue({ dispatch, items: [] })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  rerender(checkoutPage(dispatch, []))
 
   expect(screen.queryByText('Your cart is empty.')).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent('Taking you to Stripe…')
 })
 
 test('the redirect notice goes away when the page is restored from the cache', async () => {
-  const assignSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
-  const persistedEvent = new Event('pageshow')
+  const dispatch = vi.fn<Dispatch>()
+  const assignSpy = stubSessionResponse({ ok: true, url: STRIPE_CHECKOUT_URL })
+  const { rerender } = renderCheckout(dispatch)
 
-  Object.defineProperty(persistedEvent, 'persisted', { value: true })
-  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) }))
-  )
-
-  const { rerender } = render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
-  await fillCheckoutForm(userEvent)
-  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
-
-  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+  await payWithCard()
 
   await waitFor(() => {
     expect(assignSpy).toHaveBeenCalled()
   })
 
-  rerender(
-    <CartContext.Provider value={contextValue({ dispatch, items: [] })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  rerender(checkoutPage(dispatch, []))
 
   expect(screen.getByRole('status')).toHaveTextContent('Taking you to Stripe…')
 
   act(() => {
-    window.dispatchEvent(persistedEvent)
+    window.dispatchEvent(persistedPageShow())
   })
 
   expect(screen.queryByRole('status')).toBeNull()
@@ -344,23 +239,15 @@ test('the redirect notice goes away when the page is restored from the cache', a
 
 test('a page restored from the back-forward cache puts the pending order back into the cart', async () => {
   const reloadSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
   const order = makeOrder({ payment: 'stripe', paymentStatus: 'pending' })
-  const persistedEvent = new Event('pageshow')
 
-  Object.defineProperty(persistedEvent, 'persisted', { value: true })
   vi.stubGlobal('location', { ...window.location, assign: vi.fn(), reload: reloadSpy })
-
-  render(
-    <CartContext.Provider value={contextValue({ items: [], dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
+  renderCheckout(dispatch, [])
   saveOrder(order)
 
   act(() => {
-    window.dispatchEvent(persistedEvent)
+    window.dispatchEvent(persistedPageShow())
   })
 
   expect(dispatch).toHaveBeenCalledWith({ type: 'replace', items: order.items })
@@ -370,23 +257,15 @@ test('a page restored from the back-forward cache puts the pending order back in
 
 test('a page restored from the back-forward cache with items in the cart changes nothing', async () => {
   const reloadSpy = vi.fn()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
   const order = makeOrder({ payment: 'stripe', paymentStatus: 'pending' })
-  const persistedEvent = new Event('pageshow')
 
-  Object.defineProperty(persistedEvent, 'persisted', { value: true })
   vi.stubGlobal('location', { ...window.location, assign: vi.fn(), reload: reloadSpy })
-
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
-
+  renderCheckout(dispatch)
   saveOrder(order)
 
   act(() => {
-    window.dispatchEvent(persistedEvent)
+    window.dispatchEvent(persistedPageShow())
   })
 
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'replace', items: expect.anything() })
@@ -396,15 +275,11 @@ test('a page restored from the back-forward cache with items in the cart changes
 
 test('a pending Stripe order is restored into the cart and cleared from storage', async () => {
   const order = makeOrder()
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
 
   saveOrder(order)
 
-  render(
-    <CartContext.Provider value={contextValue({ items: [], dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  renderCheckout(dispatch, [])
 
   await waitFor(() => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'replace', items: order.items })
@@ -417,16 +292,11 @@ test('a pending Stripe order is restored into the cart and cleared from storage'
 
 test('a placed demo order is not restored and shows the placed message', async () => {
   const order = makeOrder({ payment: 'demo', paymentStatus: undefined })
+  const dispatch = vi.fn<Dispatch>()
 
   saveOrder(order)
 
-  const dispatch = vi.fn<(action: CartAction) => void>()
-
-  render(
-    <CartContext.Provider value={contextValue({ items: [], dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  renderCheckout(dispatch, [])
 
   expect(await screen.findByText('Your order was placed.')).toBeInTheDocument()
   expect(dispatch).not.toHaveBeenCalled()
@@ -435,16 +305,11 @@ test('a placed demo order is not restored and shows the placed message', async (
 
 test('a paid Stripe order is not restored, stays stored and the cart stays empty', async () => {
   const order = makeOrder({ paymentStatus: 'paid' })
+  const dispatch = vi.fn<Dispatch>()
 
   saveOrder(order)
 
-  const dispatch = vi.fn<(action: CartAction) => void>()
-
-  render(
-    <CartContext.Provider value={contextValue({ items: [], dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  renderCheckout(dispatch, [])
 
   expect(await screen.findByText('Your order was placed.')).toBeInTheDocument()
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'replace', items: order.items })
@@ -453,41 +318,23 @@ test('a paid Stripe order is not restored, stays stored and the cart stays empty
 })
 
 test('a demo order is stored before the buyer is sent to the confirmation page, and the cart is cleared', async () => {
-  const dispatch = vi.fn<(action: CartAction) => void>()
+  const dispatch = vi.fn<Dispatch>()
   const storedAtNavigation: (Order | null)[] = []
 
   pushMock.mockImplementationOnce(() => {
     storedAtNavigation.push(loadOrder())
   })
 
-  render(
-    <CartContext.Provider value={contextValue({ dispatch })}>
-      <CheckoutPageClient />
-    </CartContext.Provider>
-  )
+  renderCheckout(dispatch)
 
   await fillCheckoutForm(userEvent)
-
   await userEvent.click(screen.getByRole('button', { name: /place demo order/i }))
 
   await waitFor(() => {
     expect(pushMock).toHaveBeenCalledWith('/checkout/success/')
   })
 
-  expect(storedAtNavigation).toEqual([
-    expect.objectContaining({
-      payment: 'demo',
-      delivery: 'standard',
-      address: {
-        email: 'buyer@example.com',
-        fullName: 'Jordan Rivers',
-        address: '221B Baker Street',
-        city: 'London',
-        postalCode: 'NW1 6XE',
-        country: 'United States',
-      },
-    }),
-  ])
+  expect(storedAtNavigation).toEqual([expect.objectContaining({ payment: 'demo', delivery: 'standard', address: BUYER })])
   expect(loadOrder()?.paymentStatus).toBeUndefined()
   expect(dispatch).toHaveBeenCalledWith({ type: 'clear' })
   expect(toast).not.toHaveBeenCalled()

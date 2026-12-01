@@ -8,6 +8,15 @@ const STANDARD_ITEMS: CartItem[] = [
   { sku: 'quiet-hours-a2-ink', productSlug: 'quiet-hours', sizeId: 'a2', paletteId: 'ink', qty: 1 },
 ]
 
+export const BUYER: Order['address'] = {
+  email: 'buyer@example.com',
+  fullName: 'Jordan Rivers',
+  address: '221B Baker Street',
+  city: 'London',
+  postalCode: 'NW1 6XE',
+  country: 'United Kingdom',
+}
+
 export function makeOrder(overrides: Partial<Order> = {}): Order {
   const lines = priceLines(STANDARD_ITEMS)
   const subtotal = subtotalCents(lines)
@@ -21,14 +30,7 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
     subtotalCents: subtotal,
     shippingCents: shipping,
     totalCents: subtotal + shipping,
-    address: {
-      email: 'buyer@example.com',
-      fullName: 'Jordan Rivers',
-      address: '221B Baker Street',
-      city: 'London',
-      postalCode: 'NW1 6XE',
-      country: 'United Kingdom',
-    },
+    address: { ...BUYER },
     delivery,
     payment: 'stripe',
     paymentStatus: 'pending',
@@ -37,9 +39,11 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
 }
 
 export async function fillCheckoutForm(user: typeof userEvent): Promise<void> {
-  await user.type(screen.getByLabelText(/email/i), 'buyer@example.com')
-  await user.type(screen.getByLabelText(/full name/i), 'Jordan Rivers')
-  await user.type(screen.getByLabelText(/^address/i), '221B Baker Street')
-  await user.type(screen.getByLabelText(/city/i), 'London')
-  await user.type(screen.getByLabelText(/postal code/i), 'NW1 6XE')
+  await user.type(screen.getByLabelText(/email/i), BUYER.email)
+  await user.type(screen.getByLabelText(/full name/i), BUYER.fullName)
+  await user.type(screen.getByLabelText(/^address/i), BUYER.address)
+  await user.type(screen.getByLabelText(/city/i), BUYER.city)
+  await user.type(screen.getByLabelText(/postal code/i), BUYER.postalCode)
+  await user.click(screen.getByRole('combobox', { name: 'Country' }))
+  await user.click(await screen.findByRole('option', { name: BUYER.country }))
 }

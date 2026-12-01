@@ -79,7 +79,12 @@ src/og/ → src/posters/
     the Cloudflare rate-limit and path rules.
 - Classes of data:
   - the cart, in `localStorage`;
-  - the full name, email and shipping address of a demo order, in `sessionStorage` only;
+  - every placed order, demo or card, in the tab's `sessionStorage` under `formline.order`: its lines and totals and
+    the buyer's full name, email and shipping address. It stays until the tab closes or the next order replaces it, so
+    the confirmation page can show it. A card order is stored as pending before the Worker is called and removed when
+    that call fails, or when the buyer comes back to the checkout with it still pending and an empty cart, and its
+    lines go back into the cart; with items already in the cart it stays. The name and address never leave the
+    browser;
   - the email of a card checkout, sent to Stripe as the customer email.
   - A session lookup returns the session's id, status, payment status, total, currency and order id, and no address
     or email. The webhook logs the session id, the order id and the payment status.

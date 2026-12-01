@@ -30,7 +30,13 @@ function PaletteRadios({ product, paletteId, onChange }: PaletteRadiosProps) {
       <RadioGroup
         aria-label="Palette"
         value={paletteId}
-        onValueChange={value => onChange(value as PaletteId)}
+        onValueChange={value => {
+          const chosen = product.palettes.find(id => id === value)
+
+          if (chosen !== undefined) {
+            onChange(chosen)
+          }
+        }}
         className="flex flex-wrap gap-4"
       >
         {product.palettes.map(id => {
@@ -81,8 +87,10 @@ function SizeSelect({ product, sizeId, onChange }: SizeSelectProps) {
         items={sizeItems}
         value={sizeId}
         onValueChange={value => {
-          if (typeof value === 'string') {
-            onChange(value as SizeId)
+          const chosen = SIZES.find(size => size.id === value)
+
+          if (chosen) {
+            onChange(chosen.id)
           }
         }}
       >

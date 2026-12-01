@@ -161,6 +161,7 @@ export function ShopClient({ products }: { products: Product[] }) {
 
       return
     }
+
     if (isCollectionSlug(value)) {
       update({ ...query, q: searchText, collection: value })
     }
