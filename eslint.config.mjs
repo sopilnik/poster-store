@@ -75,7 +75,7 @@ const eslintConfig = defineConfig([
     ignores: VENDORED,
     plugins: { '@stylistic': stylistic },
     rules: {
-      'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true, IIFEs: true }],
+      'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true, IIFEs: true }],
       'max-depth': ['error', { max: 3 }],
       complexity: ['error', { max: 10, variant: 'classic' }],
       'max-params': ['error', { max: 3 }],

@@ -25,10 +25,11 @@ Playwright for the end-to-end suite.
 
 ## Run it
 
-Requirements: Node 26.13.1 (`.nvmrc` and `engines.node` pin it) and pnpm 11 (`packageManager` in
-`package.json` pins the exact release). Node 25 and later no longer bundle Corepack, so run
-`npm install -g corepack` and then `corepack enable`, or install pnpm 11 directly. `engineStrict`
-in `pnpm-workspace.yaml` aborts the install on any other Node version instead of only warning.
+Requirements: Node 26 (`.nvmrc` names the exact release and `engines.node` pins it) and pnpm 11
+(`packageManager` in `package.json` pins the exact release). Node 25 and later no longer bundle
+Corepack, so run `npm install -g corepack` and then `corepack enable`, or install pnpm 11 directly.
+`engineStrict` in `pnpm-workspace.yaml` aborts the install on any other Node version instead of
+only warning.
 
 Copy `.env.example` to `.env.local` before a real build; what each variable sets is under
 Configuration below.
