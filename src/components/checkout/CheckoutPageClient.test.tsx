@@ -5,6 +5,7 @@ import { CartContext } from '@/cart/CartProvider'
 import type { CartAction, CartContextValue, CartItem } from '@/cart/types'
 import { PRODUCTS } from '@/catalog/products'
 import { MAX_CART_LINES } from '@/checkout/limits'
+import type { Order } from '@/checkout/order'
 import { loadOrder, saveOrder } from '@/checkout/storage'
 import { CheckoutPageClient } from './CheckoutPageClient'
 import { fillCheckoutForm, makeOrder } from './test-helpers'
@@ -81,6 +82,37 @@ test('a rejected checkout session request keeps the form and shows the toast', a
 
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
   expect(pushMock).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: /pay with card/i })).toBeInTheDocument()
+  expect(loadOrder()).toBeNull()
+})
+
+test('a checkout session request the server answers with an error keeps the form, whatever the body says', async () => {
+  const assignSpy = vi.fn()
+  const dispatch = vi.fn<(action: CartAction) => void>()
+
+  vi.stubGlobal('location', { ...window.location, assign: assignSpy })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: false, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) }))
+  )
+
+  render(
+    <CartContext.Provider value={contextValue({ dispatch })}>
+      <CheckoutPageClient />
+    </CartContext.Provider>
+  )
+
+  await fillCheckoutForm(userEvent)
+  await userEvent.click(screen.getByRole('radio', { name: /card via stripe/i }))
+
+  await userEvent.click(screen.getByRole('button', { name: /pay with card/i }))
+
+  await waitFor(() => {
+    expect(toast).toHaveBeenCalledWith('Card payment is unavailable right now. You can place a demo order instead.')
+  })
+
+  expect(dispatch).not.toHaveBeenCalledWith({ type: 'clear' })
+  expect(assignSpy).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: /pay with card/i })).toBeInTheDocument()
   expect(loadOrder()).toBeNull()
 })
@@ -418,4 +450,45 @@ test('a paid Stripe order is not restored, stays stored and the cart stays empty
   expect(dispatch).not.toHaveBeenCalledWith({ type: 'replace', items: order.items })
   expect(loadOrder()).not.toBeNull()
   expect(loadOrder()?.paymentStatus).toBe('paid')
+})
+
+test('a demo order is stored before the buyer is sent to the confirmation page, and the cart is cleared', async () => {
+  const dispatch = vi.fn<(action: CartAction) => void>()
+  const storedAtNavigation: (Order | null)[] = []
+
+  pushMock.mockImplementationOnce(() => {
+    storedAtNavigation.push(loadOrder())
+  })
+
+  render(
+    <CartContext.Provider value={contextValue({ dispatch })}>
+      <CheckoutPageClient />
+    </CartContext.Provider>
+  )
+
+  await fillCheckoutForm(userEvent)
+
+  await userEvent.click(screen.getByRole('button', { name: /place demo order/i }))
+
+  await waitFor(() => {
+    expect(pushMock).toHaveBeenCalledWith('/checkout/success/')
+  })
+
+  expect(storedAtNavigation).toEqual([
+    expect.objectContaining({
+      payment: 'demo',
+      delivery: 'standard',
+      address: {
+        email: 'buyer@example.com',
+        fullName: 'Jordan Rivers',
+        address: '221B Baker Street',
+        city: 'London',
+        postalCode: 'NW1 6XE',
+        country: 'United States',
+      },
+    }),
+  ])
+  expect(loadOrder()?.paymentStatus).toBeUndefined()
+  expect(dispatch).toHaveBeenCalledWith({ type: 'clear' })
+  expect(toast).not.toHaveBeenCalled()
 })
