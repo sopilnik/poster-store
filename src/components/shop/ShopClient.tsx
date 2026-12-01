@@ -29,6 +29,82 @@ function isCollectionSlug(value: string): value is CollectionSlug {
   return COLLECTIONS.some(c => c.slug === value)
 }
 
+type FilterSelectProps<V extends string> = {
+  label: string
+  items: { label: string; value: V }[]
+  value: V
+  onChange: (value: V) => void
+}
+
+function FilterSelect<V extends string>({ label, items, value, onChange }: FilterSelectProps<V>) {
+  return (
+    <Select
+      items={items}
+      value={value}
+      onValueChange={next => {
+        const chosen = items.find(item => item.value === next)
+
+        if (chosen) {
+          onChange(chosen.value)
+        }
+      }}
+    >
+      <SelectTrigger aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map(item => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+type ShopFiltersProps = {
+  searchText: string
+  query: ShopQuery
+  onSearchChange: (value: string) => void
+  onCollectionChange: (value: string) => void
+  onSortChange: (value: SortId) => void
+  onClear: () => void
+}
+
+function ShopFilters({
+  searchText,
+  query,
+  onSearchChange,
+  onCollectionChange,
+  onSortChange,
+  onClear,
+}: ShopFiltersProps) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3">
+      <Input
+        type="search"
+        aria-label="Search posters"
+        placeholder="Search posters"
+        maxLength={MAX_QUERY_LENGTH}
+        value={searchText}
+        onChange={e => onSearchChange(e.target.value)}
+        className="max-w-56"
+      />
+      <FilterSelect
+        label="Collection"
+        items={COLLECTION_ITEMS}
+        value={query.collection ?? 'all'}
+        onChange={onCollectionChange}
+      />
+      <FilterSelect label="Sort" items={SORT_ITEMS} value={query.sort} onChange={onSortChange} />
+      <Button variant="outline" onClick={onClear}>
+        Clear filters
+      </Button>
+    </div>
+  )
+}
+
 export function ShopClient({ products }: { products: Product[] }) {
   const mounted = useMounted()
   const [query, setQuery] = useState<ShopQuery>(() => parseShopQuery(''))
@@ -85,6 +161,7 @@ export function ShopClient({ products }: { products: Product[] }) {
 
       return
     }
+
     if (isCollectionSlug(value)) {
       update({ ...query, q: searchText, collection: value })
     }
@@ -106,60 +183,14 @@ export function ShopClient({ products }: { products: Product[] }) {
       <h1 className="font-heading mb-6 text-2xl font-bold tracking-tight">{heading}</h1>
 
       {mounted && (
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <Input
-            type="search"
-            aria-label="Search posters"
-            placeholder="Search posters"
-            maxLength={MAX_QUERY_LENGTH}
-            value={searchText}
-            onChange={e => handleSearchChange(e.target.value)}
-            className="max-w-56"
-          />
-          <Select
-            items={COLLECTION_ITEMS}
-            value={query.collection ?? 'all'}
-            onValueChange={value => {
-              if (typeof value === 'string') {
-                handleCollectionChange(value)
-              }
-            }}
-          >
-            <SelectTrigger aria-label="Collection">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {COLLECTION_ITEMS.map(item => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            items={SORT_ITEMS}
-            value={query.sort}
-            onValueChange={value => {
-              if (typeof value === 'string') {
-                handleSortChange(value as SortId)
-              }
-            }}
-          >
-            <SelectTrigger aria-label="Sort">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_ITEMS.map(item => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" onClick={handleClear}>
-            Clear filters
-          </Button>
-        </div>
+        <ShopFilters
+          searchText={searchText}
+          query={query}
+          onSearchChange={handleSearchChange}
+          onCollectionChange={handleCollectionChange}
+          onSortChange={handleSortChange}
+          onClear={handleClear}
+        />
       )}
 
       <p aria-live="polite" className="mb-6 text-sm text-muted-foreground">

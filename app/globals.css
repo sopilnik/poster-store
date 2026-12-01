@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Class names are read from the code only: left to itself, Tailwind scans every file in the repository, the
+   docs and the CI workflows included, and ships a utility for any word there that happens to name one. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../src";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
