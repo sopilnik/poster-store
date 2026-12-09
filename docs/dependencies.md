@@ -9,7 +9,7 @@ line carries the date of its last check.
 | Name | Version | Purpose | Why this one | Alternative that lost | Checked |
 | --- | --- | --- | --- | --- | --- |
 | @base-ui/react | 1.9.0 | Unstyled, accessible primitives: the components of `src/components/ui/`, and the radio groups of the theme toggle and the product options | shadcn/ui's `base-nova` style, set in `components.json`, is built on it | not recorded | 2026-11-30 |
-| @hookform/resolvers | 5.9.2 | Connects the checkout form to its zod schema | react-hook-form's own resolver package; `zodResolver` in `CheckoutForm.tsx` | not recorded | 2026-11-30 |
+| @hookform/resolvers | 7.0.10 | Connects the checkout form to its zod schema | react-hook-form's own resolver package; `zodResolver` in `CheckoutForm.tsx` | not recorded | 2026-11-30 |
 | class-variance-authority | 0.7.1 | Variant classes of the shadcn/ui components | the shadcn/ui `button` and `badge` are written with it | not recorded | 2026-11-30 |
 | cn | 0.5.0 | Merges Tailwind class names; one package in place of clsx and tailwind-merge | published from shadcn's own repository (`shadcn-ui/cn`); the `utils` alias of `components.json` | not recorded | 2026-11-30 |
 | lucide-react | 1.59.0 | Icons | the icon library `components.json` names | not recorded | 2026-11-30 |
