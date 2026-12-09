@@ -15,3 +15,6 @@ minimumReleaseAgeExclude:
 engineStrict: true
 # pnpm run and pnpm exec use node_modules as it is; only pnpm install changes it.
 verifyDepsBeforeRun: false
+overrides:
+  "minimatch@>=11.0.0 <11.0.10": "11.0.10"
+  "ws@>=8.0.0 <8.23.0": "8.23.0"
