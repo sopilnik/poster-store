@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "description": "Demo poster storefront: Next.js static export, parametric SVG posters rendered at build time, cart and checkout",
-  "repository": { "type": "git", "url": "git+https://github.com/sopilnik/poster-store.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sopilnik/poster-store.git"
+  },
   "homepage": "https://formline.sopilnik.dev",
   "author": "Alexandr Sopilnik",
   "license": "MIT",
@@ -25,7 +28,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@hookform/resolvers": "5.9.2",
+    "@hookform/resolvers": "7.0.10",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "lucide-react": "1.86.0",
