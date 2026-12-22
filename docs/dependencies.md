@@ -28,7 +28,7 @@ line carries the date of its last check.
 | --- | --- | --- | --- |
 | @playwright/test | 1.64.1 | End-to-end specs in `tests/e2e`, run against the built export | 2026-11-30 |
 | @resvg/resvg-js | 2.6.2 | Renders the poster and OG SVGs to PNG at build time; native code, MPL-2.0, used unmodified | 2026-11-30 |
-| @stylistic/eslint-plugin | 5.10.0 | Blank-line and block-padding rules (decision 0001) | 2026-11-30 |
+| @stylistic/eslint-plugin | 6.1.0 | Blank-line and block-padding rules (decision 0001) | 2026-12-22 |
 | @tailwindcss/postcss | 4.3.3 | Tailwind's PostCSS plugin | 2026-11-30 |
 | @testing-library/jest-dom | 7.0.1 | DOM matchers in the unit tests | 2026-11-30 |
 | @testing-library/react | 16.3.3 | Renders components in the unit tests | 2026-11-30 |
