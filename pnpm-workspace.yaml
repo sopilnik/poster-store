@@ -5,11 +5,8 @@ allowBuilds:
   workerd: false
 # Blocks packages published less than a week ago, in case a fresh release turns out compromised.
 minimumReleaseAge: 10080
-# Younger than a week, let in to close a minimatch advisory: docs/decisions/0002.
+# Younger than a week, let in to close three cross-spawn advisories: docs/decisions/0003.
 minimumReleaseAgeExclude:
-  - shadcn@4.23.1
-  - '@shadcn/registry@0.2.2'
-  # The same for three cross-spawn advisories: docs/decisions/0003.
   - cross-spawn@7.1.1
 # Refuses to install on any Node version other than engines.node.
 engineStrict: true
