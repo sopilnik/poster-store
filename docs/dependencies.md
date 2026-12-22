@@ -40,7 +40,7 @@ line carries the date of its last check.
 | @vitest/coverage-v8 | 5.0.5 | Coverage for `pnpm test:coverage` | 2026-11-30 |
 | eslint | 9.39.5 | Linter and style check | 2026-11-30 |
 | eslint-config-next | 16.5.1 | Next.js and TypeScript rule sets | 2026-12-22 |
-| jsdom | 30.1.3 | DOM for the unit tests | 2026-11-30 |
+| jsdom | 31.3.0 | DOM for the unit tests | 2026-12-22 |
 | shadcn | 4.24.1 | Adds and updates the components in `src/components/ui/`; its Tailwind stylesheet is imported by `app/globals.css` (decision 0002) | 2026-12-22 |
 | tailwindcss | 4.3.3 | Styles | 2026-11-30 |
 | tsx | 4.23.15 | Runs `scripts/render-posters.ts` | 2026-11-30 |
