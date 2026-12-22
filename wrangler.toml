@@ -2,6 +2,9 @@ name = "formline-checkout"
 main = "functions/checkout/worker.ts"
 compatibility_date = "2026-09-19"
 
+# Since wrangler 4.171.0 a deploy leaves the source maps out unless this or observability is on; `wrangler tail` then shows bundled lines.
+upload_source_maps = true
+
 # The Worker must be reachable only on the zone that carries the rate-limit rule, never on workers.dev.
 workers_dev = false
 preview_urls = false

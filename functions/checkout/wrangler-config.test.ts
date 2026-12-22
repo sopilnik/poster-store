@@ -21,6 +21,10 @@ test('keeps workers.dev off', () => {
   expect(lines).toContain('workers_dev = false')
 })
 
+test('uploads source maps, so that tailed stack traces name the TypeScript sources', () => {
+  expect(lines).toContain('upload_source_maps = true')
+})
+
 test('keeps preview URLs off', () => {
   expect(lines).toContain('preview_urls = false')
 })
